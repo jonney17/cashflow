@@ -1,0 +1,361 @@
+
+<div class="min-h-screen bg-pink-50 pb-20">
+  <!-- Header -->
+  <header class="bg-white shadow-sm sticky top-0 z-20">
+    <div class="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <div class="w-10 h-10 bg-brand-primary rounded-full flex items-center justify-center text-white">
+          <span [innerHTML]="icons.wallet | sanitizer"></span>
+        </div>
+        <div>
+          <h1 class="font-bold text-xl text-gray-800 leading-tight">Sổ Quỹ Mẹ & Bé</h1>
+          <p class="text-xs text-gray-500">
+             Quỹ hiện tại: <span class="font-bold text-brand-primary">{{ storage.lifetimeBalance() | number:'1.0-0' }}đ</span>
+          </p>
+        </div>
+      </div>
+      <button 
+        (click)="toggleAddModal()"
+        class="bg-brand-primary hover:bg-pink-700 text-white p-2 rounded-full shadow-lg transition-transform transform active:scale-95 flex items-center justify-center w-10 h-10">
+        <span [innerHTML]="icons.plus | sanitizer"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Filter Controls -->
+  <div class="bg-white border-b border-pink-100">
+    <div class="max-w-3xl mx-auto px-4 py-2">
+        
+        <!-- Tabs -->
+        <div class="flex justify-center mb-3">
+            <div class="bg-gray-100 p-1 rounded-xl flex gap-1">
+                <button (click)="setFilter('day')" 
+                    class="px-4 py-1.5 text-xs font-bold rounded-lg transition-colors"
+                    [class]="storage.filterMode() === 'day' ? 'bg-white text-brand-primary shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                    Ngày
+                </button>
+                <button (click)="setFilter('month')" 
+                    class="px-4 py-1.5 text-xs font-bold rounded-lg transition-colors"
+                    [class]="storage.filterMode() === 'month' ? 'bg-white text-brand-primary shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                    Tháng
+                </button>
+                <button (click)="setFilter('year')" 
+                    class="px-4 py-1.5 text-xs font-bold rounded-lg transition-colors"
+                    [class]="storage.filterMode() === 'year' ? 'bg-white text-brand-primary shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                    Năm
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigator -->
+        <div class="flex items-center justify-between bg-pink-50 rounded-2xl p-1.5 border border-pink-100">
+            <button (click)="prevPeriod()" class="w-10 h-10 flex items-center justify-center hover:bg-white rounded-xl text-brand-primary transition-colors shadow-sm">
+                <span [innerHTML]="icons.chevronLeft | sanitizer"></span>
+            </button>
+            
+            <!-- Date Label with Picker Overlay - Expanded Area -->
+            <div class="relative flex-1 mx-2 group">
+                <div class="flex items-center justify-center gap-2 text-brand-primary font-bold bg-white/50 group-hover:bg-white rounded-xl py-2.5 px-4 transition-all shadow-sm border border-transparent group-hover:border-pink-200">
+                    <span [innerHTML]="icons.calendar | sanitizer" class="w-5 h-5 opacity-70"></span>
+                    <span class="text-base">{{ dateLabel() }}</span>
+                </div>
+                
+                <!-- Invisible date input covering the whole area -->
+                <input 
+                    type="date" 
+                    [value]="getCurrentDateStr()" 
+                    (change)="onDateChange($event)"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 date-picker-overlay"
+                    title="Chạm để chọn ngày"
+                >
+            </div>
+
+            <button (click)="nextPeriod()" class="w-10 h-10 flex items-center justify-center hover:bg-white rounded-xl text-brand-primary transition-colors shadow-sm">
+                <span [innerHTML]="icons.chevronRight | sanitizer"></span>
+            </button>
+        </div>
+
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+    
+    <!-- Dashboard Stats (Filtered) -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Balance/Profit Period -->
+        <div class="bg-gradient-to-br from-brand-primary to-pink-500 rounded-2xl p-5 text-white shadow-lg shadow-pink-200 flex flex-col justify-between">
+            <p class="text-pink-100 text-sm font-medium mb-1">Lợi nhuận {{ dateLabel() }}</p>
+            <h2 class="text-3xl font-extrabold tracking-tight">
+                {{ storage.periodProfit() | number:'1.0-0' }} <span class="text-lg opacity-80">đ</span>
+            </h2>
+             @if (storage.periodPending() > 0) {
+                <div class="mt-3 pt-3 border-t border-white/20 text-xs text-pink-50 flex justify-between items-center">
+                    <span>Chờ thu (COD/Nợ):</span>
+                    <span class="font-bold text-white">+{{ storage.periodPending() | number:'1.0-0' }}đ</span>
+                </div>
+            }
+        </div>
+
+        <!-- Income Period -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+                <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600">
+                    <span [innerHTML]="icons.trendingUp | sanitizer"></span>
+                </div>
+                <span class="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">THU NHẬP</span>
+            </div>
+            <div>
+                <p class="text-gray-500 text-xs">Tổng thu {{ dateLabel() }}</p>
+                <p class="text-xl font-bold text-gray-800">{{ storage.periodIncome() | number:'1.0-0' }} đ</p>
+            </div>
+        </div>
+
+        <!-- Expense Period -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+                <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-500">
+                    <span [innerHTML]="icons.trendingDown | sanitizer"></span>
+                </div>
+                <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">CHI TIÊU</span>
+            </div>
+            <div>
+                <p class="text-gray-500 text-xs">Tổng chi {{ dateLabel() }}</p>
+                <p class="text-xl font-bold text-gray-800">{{ storage.periodExpense() | number:'1.0-0' }} đ</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- AI Advice Banner -->
+    @if (aiAdvice()) {
+        <section class="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-2xl p-4 border border-blue-100 shadow-sm relative overflow-hidden">
+             <div class="absolute -right-4 -top-4 text-blue-100 opacity-50">
+                 <svg width="100" height="100" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z"/></svg>
+             </div>
+             <div class="flex gap-3 relative z-10">
+                 <div class="text-blue-500 mt-1 shrink-0">
+                     <span [innerHTML]="icons.robot | sanitizer"></span>
+                 </div>
+                 <div>
+                     <h3 class="font-bold text-blue-800 text-sm mb-1">Góc nhìn AI</h3>
+                     <div class="text-sm text-blue-700 leading-relaxed whitespace-pre-line">{{ aiAdvice() }}</div>
+                 </div>
+             </div>
+        </section>
+    } @else {
+        <button (click)="askAi()" class="w-full py-2 text-center text-sm text-brand-primary hover:bg-pink-100 rounded-xl transition-colors border border-dashed border-pink-200">
+            ✨ Xem phân tích tài chính {{ dateLabel() }}
+        </button>
+    }
+
+    <!-- AI Smart Input Section -->
+    <section class="bg-white rounded-3xl p-1 shadow-sm border border-pink-100 overflow-hidden relative group">
+        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 via-pink-500 to-yellow-400"></div>
+        <div class="p-4">
+            <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                <span class="text-brand-primary" [innerHTML]="icons.magic | sanitizer"></span>
+                Nhập nhanh
+            </label>
+            <div class="relative">
+                <input 
+                    #aiInput
+                    type="text" 
+                    placeholder="VD: Khách ck trả đơn 839201, Bán sữa 500k..." 
+                    class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 pl-4 pr-12 focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all placeholder-gray-400 text-gray-700"
+                    (keydown.enter)="handleSmartSubmit(aiInput.value); aiInput.value = ''"
+                    [disabled]="isProcessingAi()"
+                >
+                <button 
+                    (click)="handleSmartSubmit(aiInput.value); aiInput.value = ''"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 text-brand-primary hover:text-pink-700 p-1 rounded-full disabled:opacity-50"
+                    [disabled]="isProcessingAi()">
+                    @if (isProcessingAi()) {
+                        <div class="w-5 h-5 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
+                    } @else {
+                        <span class="font-bold text-sm">GỬI</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Transaction List (Filtered) -->
+    <section class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="p-5 border-b border-gray-100 flex justify-between items-center">
+        <h3 class="font-bold text-lg text-gray-800">Giao dịch {{ dateLabel() }}</h3>
+        <span class="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded-lg">{{ storage.filteredTransactions().length }} giao dịch</span>
+      </div>
+      
+      <div class="divide-y divide-gray-50 max-h-[500px] overflow-y-auto">
+        @for (item of storage.filteredTransactions(); track item.id) {
+          <div (click)="openEditModal(item)" class="p-4 hover:bg-gray-50 cursor-pointer transition-colors flex items-center justify-between group">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" 
+                   [class]="item.type === 'income' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-500'">
+                 @if (item.type === 'income') {
+                    <span [innerHTML]="icons.trendingUp | sanitizer"></span>
+                 } @else {
+                    <span [innerHTML]="icons.trendingDown | sanitizer"></span>
+                 }
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                    <p class="font-bold text-gray-800 text-sm">{{ item.description }}</p>
+                    <span class="text-xs text-gray-400 font-mono bg-gray-100 px-1 rounded">#{{ item.code }}</span>
+                    
+                    @if (item.type === 'income') {
+                        <!-- Badges for Payment Method -->
+                        @switch (item.paymentMethod) {
+                            @case ('transfer') {
+                                <span class="text-[10px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">CK</span>
+                            }
+                            @case ('cod') {
+                                <span class="text-[10px] bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">COD</span>
+                            }
+                            @case ('debt') {
+                                <span class="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">NỢ</span>
+                            }
+                            @default {
+                                <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">TM</span>
+                            }
+                        }
+                    }
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{{ item.category }}</span>
+                    <span class="text-xs text-gray-400">{{ item.date | date:'dd/MM HH:mm' }}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+              <div class="text-right">
+                <p class="font-bold text-sm" [class]="item.type === 'income' ? 'text-green-600' : 'text-red-500'">
+                  {{ item.type === 'income' ? '+' : '-' }}{{ item.amount | number:'1.0-0' }}
+                </p>
+                <!-- Edit Hint -->
+                @if (item.paymentMethod === 'cod' || item.paymentMethod === 'debt') {
+                   <p class="text-[10px] text-brand-primary italic">Cập nhật?</p>
+                }
+              </div>
+              
+              <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <!-- Visual edit icon (optional since whole row is clickable, but good for UX) -->
+                <button class="text-gray-300 hover:text-blue-500 p-1">
+                   <span [innerHTML]="icons.edit | sanitizer"></span>
+                </button>
+                <button (click)="deleteItem(item.id, $event)" class="text-gray-300 hover:text-red-500 p-1">
+                   <span [innerHTML]="icons.trash | sanitizer"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        } @empty {
+            <div class="p-10 text-center text-gray-400">
+                <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3 text-gray-300">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <p>Không có giao dịch nào.</p>
+                <p class="text-xs mt-1">{{ dateLabel() }} chưa phát sinh thu chi.</p>
+            </div>
+        }
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Modal -->
+  @if (showModal()) {
+    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6">
+      <div class="absolute inset-0 bg-black/30 backdrop-blur-sm transition-opacity" (click)="toggleAddModal()"></div>
+      <div class="relative bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 transform transition-all animate-in slide-in-from-bottom-10 fade-in duration-300">
+        
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-800">{{ editingId() ? 'Cập nhật giao dịch' : 'Thêm giao dịch mới' }}</h3>
+            <button (click)="toggleAddModal()" class="text-gray-400 hover:text-gray-600">
+                <span [innerHTML]="icons.x | sanitizer"></span>
+            </button>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="submitForm()" class="space-y-4">
+            
+            <!-- Type Selector -->
+            <div class="grid grid-cols-2 gap-3 p-1 bg-gray-100 rounded-xl">
+                <button type="button" 
+                    (click)="setType('income')"
+                    class="py-2.5 rounded-lg text-sm font-bold transition-all text-center"
+                    [class]="form.value.type === 'income' ? 'bg-white text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                    Thu nhập
+                </button>
+                <button type="button" 
+                    (click)="setType('expense')"
+                    class="py-2.5 rounded-lg text-sm font-bold transition-all text-center"
+                    [class]="form.value.type === 'expense' ? 'bg-white text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                    Chi tiêu
+                </button>
+            </div>
+
+            <!-- Amount -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Số tiền (VNĐ)</label>
+                <input formControlName="amount" type="number" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 focus:ring-2 focus:ring-brand-primary focus:outline-none" placeholder="0">
+            </div>
+
+            <!-- Payment Method (Only for Income) -->
+            @if (form.value.type === 'income') {
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Hình thức thanh toán</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer border rounded-lg p-2 flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors" [class.border-brand-primary]="form.value.paymentMethod === 'cash'" [class.bg-pink-50]="form.value.paymentMethod === 'cash'">
+                            <input type="radio" formControlName="paymentMethod" value="cash" class="sr-only">
+                            <span class="text-sm font-medium" [class.text-brand-primary]="form.value.paymentMethod === 'cash'">Tiền mặt</span>
+                        </label>
+                        <label class="cursor-pointer border rounded-lg p-2 flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors" [class.border-blue-500]="form.value.paymentMethod === 'transfer'" [class.bg-blue-50]="form.value.paymentMethod === 'transfer'">
+                            <input type="radio" formControlName="paymentMethod" value="transfer" class="sr-only">
+                            <span class="text-sm font-medium" [class.text-blue-600]="form.value.paymentMethod === 'transfer'">Chuyển khoản</span>
+                        </label>
+                        <label class="cursor-pointer border rounded-lg p-2 flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors" [class.border-purple-500]="form.value.paymentMethod === 'cod'" [class.bg-purple-50]="form.value.paymentMethod === 'cod'">
+                            <input type="radio" formControlName="paymentMethod" value="cod" class="sr-only">
+                            <span class="text-sm font-medium" [class.text-purple-600]="form.value.paymentMethod === 'cod'">Shipper (COD)</span>
+                        </label>
+                        <label class="cursor-pointer border rounded-lg p-2 flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors" [class.border-orange-500]="form.value.paymentMethod === 'debt'" [class.bg-orange-50]="form.value.paymentMethod === 'debt'">
+                            <input type="radio" formControlName="paymentMethod" value="debt" class="sr-only">
+                            <span class="text-sm font-medium" [class.text-orange-600]="form.value.paymentMethod === 'debt'">Ghi nợ</span>
+                        </label>
+                    </div>
+                </div>
+            }
+
+            <!-- Description -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
+                <input formControlName="description" type="text" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-brand-primary focus:outline-none" placeholder="VD: Bán sữa Meiji">
+            </div>
+
+            <!-- Category -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Danh mục</label>
+                <select formControlName="category" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-brand-primary focus:outline-none appearance-none">
+                    @if (form.value.type === 'income') {
+                        <option value="Bán hàng">Bán hàng</option>
+                        <option value="Khác">Thu nhập khác</option>
+                    } @else {
+                        <option value="Nhập hàng">Nhập hàng</option>
+                        <option value="Tiền nhà">Tiền nhà</option>
+                        <option value="Điện nước">Điện nước/Net</option>
+                        <option value="Lương">Trả lương</option>
+                        <option value="Marketing">Quảng cáo</option>
+                        <option value="Khác">Chi phí khác</option>
+                    }
+                </select>
+            </div>
+
+            <button type="submit" [disabled]="form.invalid" class="w-full bg-brand-primary hover:bg-pink-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-pink-200 active:scale-95 transition-all mt-4 disabled:opacity-50 disabled:cursor-not-allowed">
+                {{ editingId() ? 'Cập nhật' : 'Lưu giao dịch' }}
+            </button>
+        </form>
+
+      </div>
+    </div>
+  }
+
+</div>
